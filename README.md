@@ -1,48 +1,64 @@
-# Go to the firefox branch for the firefox version, all other browsers support this version
+# Google Classroom Bulk Downloader
 
-# GoogleClasroom-Bulk-downloader
-A Chrome extension to seamlessly bulk download Google Classroom attachments, featuring multi-account support and native format conversion.
-# Google Classroom Bulk Downloader 
+A Chrome Manifest V3 extension that adds a bulk-download panel to Google Classroom attachment cards. The current build supports exporting Google Workspace files and downloading uploaded Drive files in their original format.
 
-A lightweight, powerful Chrome extension built on Manifest V3 that allows students and teachers to bulk download file attachments from Google Classroom assignments with a single click. 
-
-Light mode            |  Dark Mode
-:-------------------------:|:-------------------------:
-![](https://github.com/user-attachments/assets/5529c2a1-7e83-48ad-bb07-430c67e9f2c8) |  ![](https://github.com/user-attachments/assets/8163a590-374c-4043-a247-5b897690113d)
-
-
+> The PDF and PPTX conversion feature is not currently present in this checkout. The format selector applies to Google Docs, Sheets, Slides, and Forms. Other Drive attachments, including uploaded PDFs and PowerPoint files, download unchanged.
 
 ## Features
-* **One-Click Bulk Downloading:** Select multiple attachments and download them simultaneously.
-* **Native Format Conversion:** Automatically convert Google Workspace files (Docs, Sheets, Slides) to Original, PDF, DOCX, or PPTX on the fly.
-* **Smart File Handling:** Bypasses format conversion for standard uploaded files (like raw `.pptx` or `.pdf` files) to prevent file corruption.
-* **Multi-Account Support:** Automatically tracks the `authuser` parameter to prevent 403 Forbidden errors when logged into multiple Google accounts.
-* **SPA-Ready:** Built with MutationObservers to handle Google Classroom's Single Page Application architecture—no more stale checkboxes or vanishing toolbars.
-* **Draggable UI:** The download panel can be dragged anywhere on the screen so it never blocks your workflow.
-* **Dark Mode:** Fully supports both system preferences and a manual light/dark mode toggle.
 
-##  Installation (Developer Mode)
-Since this extension is not currently on the Chrome Web Store, you can easily install it locally:
+- Select individual attachment cards or select all detected attachments.
+- Export Google Docs as DOCX or PDF, Sheets as XLSX or PDF, Slides as PPTX or PDF, and Forms as PDF.
+- Download standard Drive attachments in their original format. If the extension cannot determine a filename extension, Chrome can use the filename suggested by the server.
+- Track download requests with a progress indicator and per-file result reporting.
+- Drag, collapse, refresh, and theme the panel. The theme preference is stored locally.
+- Follow Google Classroom single-page navigation and dynamically rendered attachment cards.
+- Use the Classroom account index from the page URL when building download links.
 
-1. Clone or download this repository to your local machine.
-2. Open Google Chrome and navigate to `chrome://extensions/`.
-3. Enable **Developer mode** using the toggle switch in the top right corner.
-4. Click the **Load unpacked** button in the top left.
-5. Select the folder containing this repository.
-6. The extension is now installed! Open Google Classroom to see the toolbar.
+## Format behavior
 
-## How to Use
-1. Navigate to any assignment page in Google Classroom.
-2. The **Bulk Download** toolbar will automatically appear on the right side of your screen.
-3. Use the checkboxes injected onto the attachment cards, or click **Select All** in the toolbar.
-4. Choose your desired export format from the dropdown (applies to Google Workspace files only).
-5. Click **Download** and watch the files save directly to your computer!
+The format selector is shared by all selected files. Google Workspace files export in the selected format when that format is supported for their type. Unsupported combinations fall back to PDF. The `Original` option uses the native downloadable format for each Google Workspace type.
 
-##  Project Structure
-* `manifest.json` - MV3 extension configuration and permissions.
-* `content.js` - UI injection, URL building, and SPA observation.
-* `background.js` - Service worker for routing downloads via the `chrome.downloads` API.
-* `styles.css` - Material Design styling and draggable panel logic.
+Regular uploaded files are treated as binary Drive attachments. They are downloaded as-is regardless of the selected format; changing a PDF attachment to DOCX or a PPTX attachment to PDF does not convert it in this build.
 
-## Contributing
-Pull requests are welcome! If you find a bug (like an edge-case file type that fails to download), please open an issue first to discuss what you would like to change.
+| Classroom attachment | Original | PDF | DOCX | PPTX |
+| --- | --- | --- | --- | --- |
+| Google Docs | DOCX | PDF | DOCX | PDF fallback |
+| Google Sheets | XLSX | PDF | PDF fallback | PDF fallback |
+| Google Slides | PPTX | PDF | PDF fallback | PPTX |
+| Google Forms | PDF | PDF | PDF fallback | PDF fallback |
+| Uploaded Drive file (PDF, PPTX, image, archive, etc.) | Original file | Original file | Original file | Original file |
+
+## Install locally
+
+1. Download or clone this repository.
+2. In Chrome, open `chrome://extensions/`.
+3. Enable **Developer mode**.
+4. Choose **Load unpacked** and select this repository folder.
+5. Open Google Classroom. The panel appears when supported attachment cards are detected.
+
+The manifest targets Chrome and uses the `chrome.*` extension APIs. The Firefox build is maintained on the separate `firefox` branch.
+
+## Use
+
+1. Open a Classroom assignment or page containing Drive attachments.
+2. Select attachment checkboxes, or use **Select All**.
+3. Choose an output format for Google Workspace files. Leave **Original** selected to export Workspace files in their normal downloadable format and download Drive uploads unchanged.
+4. Choose **Download** and review the status and progress in the panel.
+
+Downloads require access to the attached files in the signed-in Google account. Chrome may ask for permission to download multiple files.
+
+## Project files
+
+- `manifest.json` - Manifest V3 metadata, permissions, host access, and content-script registration.
+- `content.js` - Attachment detection, toolbar UI, format selection, filename handling, and download requests.
+- `background.js` - Download request handling through `chrome.downloads`.
+- `styles.css` - Toolbar, checkbox, theme, and progress styling.
+- `icons/` - Extension icons.
+
+## Development status
+
+This repository currently has no package manager configuration or automated test suite. Changes can be checked with JavaScript syntax validation and a manual smoke test in Chrome using a Classroom page with Google Workspace and uploaded Drive attachments.
+
+## License and contributions
+
+See [LICENSE](LICENSE). Bug reports and pull requests are welcome. Include the attachment type, selected output format, and any error shown by the panel when reporting a download problem.
