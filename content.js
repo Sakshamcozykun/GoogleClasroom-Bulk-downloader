@@ -92,6 +92,12 @@
   let currentTheme     = null; // "light" | "dark" (resolved at init)
   let lastUrl          = location.href;
 
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message.type === "BULK_DOWNLOAD_PROGRESS" && isDownloading) {
+      showProgress(message.completed, message.total);
+    }
+  });
+
   // ── Bound drag handlers ─────────────────────────────────────────
   let _onMouseMove = null;
   let _onMouseUp   = null;
@@ -319,7 +325,10 @@
       card.dataset.cbdInjected = "true";
 
       const computed = getComputedStyle(card);
-      if (computed.position === "static") card.style.position = "relative";
+      if (computed.position === "static") {
+        card.dataset.cbdPreviousPosition = card.style.position;
+        card.style.position = "relative";
+      }
 
       const wrapper       = document.createElement("label");
       wrapper.className   = "cbd-checkbox-label";
@@ -424,7 +433,10 @@
     // They cannot be converted by the export endpoint, so we must NEVER
     // alter, strip, or force a new extension on them.
     if (docType === "drive") {
-      return rawName.replace(/[.:]+$/, "").trim();
+      const name = rawName.replace(/[.:]+$/, "").trim();
+      // Without a known extension let Chrome infer the server's suggested
+      // filename/MIME type, so a PDF is not saved as an extensionless file.
+      return /\.[a-zA-Z0-9]{1,10}$/.test(name) ? name : "";
     }
 
     // For Google Docs/Sheets/Slides, strip any accidental extension
@@ -794,9 +806,7 @@
     // Strip all existing checkboxes and their injected markers so
     // injectCheckboxes() can re-inject them all from scratch.
     document.querySelectorAll(".cbd-checkbox-label").forEach((el) => el.remove());
-    document.querySelectorAll("[data-cbd-injected]").forEach((el) => {
-      delete el.dataset.cbdInjected;
-    });
+    restoreInjectedCards();
 
     // Small delay so the spin animation is visible even on fast pages
     setTimeout(() => {
@@ -822,11 +832,19 @@
     if (_onMouseUp)   { document.removeEventListener("mouseup",   _onMouseUp);   _onMouseUp   = null; }
 
     document.getElementById(TOOLBAR_ID)?.remove();
-    document.querySelectorAll("[data-cbd-injected]").forEach((el) => {
-      delete el.dataset.cbdInjected;
-    });
+    restoreInjectedCards();
     document.querySelectorAll(".cbd-checkbox-label").forEach((el) => el.remove());
     isDownloading = false;
+  }
+
+  function restoreInjectedCards() {
+    document.querySelectorAll("[data-cbd-injected]").forEach((el) => {
+      if (el.hasAttribute("data-cbd-previous-position")) {
+        el.style.position = el.dataset.cbdPreviousPosition;
+        delete el.dataset.cbdPreviousPosition;
+      }
+      delete el.dataset.cbdInjected;
+    });
   }
 
 })();

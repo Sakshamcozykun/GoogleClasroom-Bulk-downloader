@@ -5,8 +5,6 @@
   "description": "Bulk download Google Classroom file attachments with ease.",
   "permissions": [
     "downloads",
-    "activeTab",
-    "scripting",
     "storage"
   ],
   "host_permissions": [
