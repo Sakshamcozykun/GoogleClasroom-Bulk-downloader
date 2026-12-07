@@ -58,7 +58,18 @@ The manifest targets Chrome and uses the `chrome.*` extension APIs. The Firefox 
 3. Choose an output format for Google Workspace files. Leave **Original** selected to export Workspace files in their normal downloadable format and download Drive uploads unchanged.
 4. Choose **Download** and review the status and progress in the panel.
 
-Downloads require access to the attached files in the signed-in Google account. Chrome may ask for permission to download multiple files.
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|----------|--------|
+| `⌘/Ctrl + A` | Toggle Select All |
+| `⌘/Ctrl + D` | Download selected files |
+| `Esc` | Close / hide the panel |
+| `?` | Show / hide the shortcuts hint |
+
+Shortcuts are suppressed while you're typing in an input field, so they won't interfere with Classroom's own text boxes. Press `?` to toggle an on-screen reminder, which auto-hides after 6 seconds.
+
+Downloads require access to the attached files in the signed-in Google account. Chrome/Firefox may ask for permission to download multiple files.
 
 ## Project files
 

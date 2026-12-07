@@ -95,6 +95,7 @@
   let resizeActive     = false;
   let resizeStartX     = 0, resizeStartY = 0;
   let resizeStartWidth = 0, resizeStartHeight = 0;
+  let shortcutsHintVisible = false;
   let lastUrl          = location.href;
 
   chrome.runtime.onMessage.addListener((message) => {
@@ -155,6 +156,82 @@
     saveThemePref(next);
   }
 
+  // ═══════════════════════════════════════════════════════════════
+  //  KEYBOARD SHORTCUTS
+  // ═══════════════════════════════════════════════════════════════
+
+  // Returns true if the event target is an editable field where shortcuts
+  // should be suppressed (so Ctrl+A doesn't select page text while typing).
+  function isEditableTarget(e) {
+    const t = e.target;
+    if (!t) return false;
+    const tag = t.tagName && t.tagName.toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select") return true;
+    if (t.isContentEditable) return true;
+    return false;
+  }
+
+  function isCmdCtrl(e) {
+    return e.metaKey || e.ctrlKey;
+  }
+
+  function toggleShortcutsHint() {
+    shortcutsHintVisible = !shortcutsHintVisible;
+    const hint = document.getElementById("cbd-shortcuts-hint");
+    if (!hint) return;
+    hint.style.display = shortcutsHintVisible ? "" : "none";
+    if (shortcutsHintVisible) {
+      setTimeout(() => { shortcutsHintVisible = false; hint.style.display = "none"; }, 6000);
+    }
+  }
+
+  function initKeyboardShortcuts() {
+    if (window.__cbdShortcutsBound) return;
+    window.__cbdShortcutsBound = true;
+
+    document.addEventListener("keydown", (e) => {
+      // Always allow Escape to close the panel
+      if (e.key === "Escape") {
+        const toolbar = document.getElementById(TOOLBAR_ID);
+        if (toolbar && toolbar.style.display !== "none") {
+          e.preventDefault();
+          toolbar.style.display = "none";
+          setStatus("Panel hidden — click Refresh to restore it.", "success");
+          setTimeout(() => setStatus(""), 3000);
+        }
+        return;
+      }
+
+      // Suppress shortcuts when user is typing in an editable field
+      if (isEditableTarget(e)) return;
+
+      if (e.key === "?") {
+        e.preventDefault();
+        toggleShortcutsHint();
+        return;
+      }
+
+      if (!isCmdCtrl(e)) return;
+
+      if (e.key === "a" || e.key === "A") {
+        e.preventDefault();
+        const sa = document.getElementById("cbd-select-all");
+        if (sa) {
+          sa.checked = !sa.checked;
+          sa.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        return;
+      }
+
+      if (e.key === "d" || e.key === "D") {
+        e.preventDefault();
+        const btn = document.getElementById("cbd-download-btn");
+        if (btn && !btn.disabled) btn.click();
+        return;
+      }
+    }, true); // capture phase so we can intercept before page handlers
+  }
+
   // ══════════════════════════════════════════════════════════════
   //  INIT — with retries for Classroom's late-rendered React DOM
   // ══════════════════════════════════════════════════════════════
@@ -162,6 +239,7 @@
   function init() {
     runInjection();
     observeDOM();
+    initKeyboardShortcuts();
   }
 
   function scheduleInit(baseDelay) {
@@ -537,6 +615,13 @@
           <div class="cbd-progress-fill" id="cbd-progress-fill"></div>
         </div>
         <span class="cbd-status" id="cbd-status"></span>
+        <div class="cbd-shortcuts-hint" id="cbd-shortcuts-hint" style="display:none;">
+          <strong>Shortcuts:</strong>
+          <span class="cbd-kbd">⌘/Ctrl</span>+<span class="cbd-kbd">A</span> Select All ·
+          <span class="cbd-kbd">⌘/Ctrl</span>+<span class="cbd-kbd">D</span> Download ·
+          <span class="cbd-kbd">Esc</span> Close ·
+          <span class="cbd-kbd">?</span> Help
+        </div>
       </div>
       <div class="cbd-resize-handle" id="cbd-resize-handle" aria-hidden="true"></div>
     `;

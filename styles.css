@@ -475,6 +475,45 @@ html[data-cbd-theme="dark"] {
 .cbd-status--warning  { color: var(--cbd-warning); }
 .cbd-status--error    { color: var(--cbd-error);   }
 
+/* ── Keyboard shortcuts hint ────────────────────────────────────── */
+.cbd-shortcuts-hint {
+  all: initial;
+  display:       inline-flex;
+  flex-wrap:     wrap;
+  gap:           6px 10px;
+  font-family:   var(--cbd-font);
+  font-size:     11px;
+  line-height:   1.4;
+  color:         var(--cbd-text-secondary);
+  background:    var(--cbd-surface-raised);
+  border:        1px solid var(--cbd-border);
+  border-radius: var(--cbd-radius-sm);
+  padding:       8px 10px;
+  margin-top:    8px;
+  box-sizing:    border-box;
+  width:         100%;
+}
+
+.cbd-shortcuts-hint strong {
+  color: var(--cbd-text);
+}
+
+.cbd-kbd {
+  display:         inline-flex;
+  align-items:     center;
+  font-family:     var(--cbd-font);
+  font-size:       10px;
+  font-weight:     700;
+  color:           var(--cbd-text);
+  background:      var(--cbd-surface);
+  border:          1px solid var(--cbd-border);
+  border-radius:   4px;
+  padding:         1px 5px;
+  margin:          0 1px;
+  box-sizing:      border-box;
+  white-space:     nowrap;
+}
+
 /* ══════════════════════════════════════════════════════════════════
    Checkbox Styles
    ══════════════════════════════════════════════════════════════════ */
