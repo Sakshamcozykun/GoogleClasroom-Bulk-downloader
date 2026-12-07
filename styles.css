@@ -205,7 +205,66 @@ html[data-cbd-theme="dark"] {
 
 #cbd-collapse-btn { font-size: 16px; }
 
+/* ── Resize Handle (bottom-right corner) ────────────────────────── */
+.cbd-resize-handle {
+  all: initial;
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  z-index: 10;
+  background: var(--cbd-border-subtle);
+  border: 1px solid var(--cbd-border);
+  border-radius: 3px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--cbd-transition);
+}
+
+.cbd-resize-handle::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--cbd-text-secondary);
+  border-bottom: 2px solid var(--cbd-text-secondary);
+  transform: rotate(45deg);
+}
+
+.cbd-resize-handle:hover {
+  background: var(--cbd-border);
+}
+
+#cbd-toolbar.cbd-resizing {
+  cursor: nwse-resize !important;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: none;
+}
+
+/* ── Panel Size Constraints ─────────────────────────────────────── */
+#cbd-toolbar {
+  min-width: 210px;
+  min-height: 260px;
+  max-width: 640px;
+  max-height: 720px;
+}
+
 /* ── Panel Body ─────────────────────────────────────────────────── */
+.cbd-panel-body {
+  all: initial;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
 .cbd-panel-body {
   all: initial;
   display:        flex;

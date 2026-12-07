@@ -89,8 +89,12 @@
   let dragActive       = false;
   let dragOffsetX      = 0, dragOffsetY = 0;
   let panelLeft        = null, panelTop = null;
+  let panelWidth       = null, panelHeight = null;
   let currentTheme     = null; // "light" | "dark" (resolved at init)
   let manualTheme      = false; // true once the user has manually toggled the theme
+  let resizeActive     = false;
+  let resizeStartX     = 0, resizeStartY = 0;
+  let resizeStartWidth = 0, resizeStartHeight = 0;
   let lastUrl          = location.href;
 
   chrome.runtime.onMessage.addListener((message) => {
@@ -534,6 +538,7 @@
         </div>
         <span class="cbd-status" id="cbd-status"></span>
       </div>
+      <div class="cbd-resize-handle" id="cbd-resize-handle" aria-hidden="true"></div>
     `;
 
     toolbar.querySelector("#cbd-collapse-btn").addEventListener("click", (e) => {
@@ -577,12 +582,16 @@
     });
 
     attachDragHandlers(toolbar);
+    attachResizeHandlers(toolbar);
 
     if (panelLeft !== null && panelTop !== null) {
       toolbar.style.right = "auto";
       toolbar.style.left  = `${panelLeft}px`;
       toolbar.style.top   = `${panelTop}px`;
     }
+
+    if (panelWidth !== null)  toolbar.style.width  = `${panelWidth}px`;
+    if (panelHeight !== null) toolbar.style.height = `${panelHeight}px`;
 
     return toolbar;
   }
@@ -613,25 +622,67 @@
     });
 
     _onMouseMove = (e) => {
-      if (!dragActive) return;
-      const t = document.getElementById(TOOLBAR_ID);
-      if (!t) return;
-      const l  = Math.max(0, Math.min(e.clientX - dragOffsetX, window.innerWidth  - t.offsetWidth));
-      const tp = Math.max(0, Math.min(e.clientY - dragOffsetY, window.innerHeight - t.offsetHeight));
-      t.style.left = `${l}px`;
-      t.style.top  = `${tp}px`;
-      panelLeft = l; panelTop = tp;
+      if (dragActive) {
+        const t = document.getElementById(TOOLBAR_ID);
+        if (!t) return;
+        const l  = Math.max(0, Math.min(e.clientX - dragOffsetX, window.innerWidth  - t.offsetWidth));
+        const tp = Math.max(0, Math.min(e.clientY - dragOffsetY, window.innerHeight - t.offsetHeight));
+        t.style.left = `${l}px`;
+        t.style.top  = `${tp}px`;
+        panelLeft = l; panelTop = tp;
+        return;
+      }
+      if (resizeActive) {
+        const t = document.getElementById(TOOLBAR_ID);
+        if (!t) return;
+        const nw = Math.max(210, Math.min(resizeStartWidth + (e.clientX - resizeStartX), 640));
+        const nh = Math.max(260, Math.min(resizeStartHeight + (e.clientY - resizeStartY), 720));
+        t.style.width  = `${nw}px`;
+        t.style.height = `${nh}px`;
+        panelWidth  = nw;
+        panelHeight = nh;
+        return;
+      }
     };
 
     _onMouseUp = () => {
-      if (!dragActive) return;
-      dragActive = false;
-      const t = document.getElementById(TOOLBAR_ID);
-      if (t) t.classList.remove("cbd-dragging");
+      if (dragActive) {
+        dragActive = false;
+        const t = document.getElementById(TOOLBAR_ID);
+        if (t) t.classList.remove("cbd-dragging");
+        return;
+      }
+      if (resizeActive) {
+        resizeActive = false;
+        const t = document.getElementById(TOOLBAR_ID);
+        if (t) t.classList.remove("cbd-resizing");
+        return;
+      }
     };
 
     document.addEventListener("mousemove", _onMouseMove);
     document.addEventListener("mouseup",   _onMouseUp);
+  }
+
+  // ── Resize ───────────────────────────────────────────────────────
+
+  function attachResizeHandlers(toolbar) {
+    const handle = toolbar.querySelector("#cbd-resize-handle");
+    if (!handle) return;
+
+    handle.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const rect = toolbar.getBoundingClientRect();
+      resizeStartX     = e.clientX;
+      resizeStartY     = e.clientY;
+      resizeStartWidth = rect.width;
+      resizeStartHeight = rect.height;
+      resizeActive = true;
+      toolbar.classList.add("cbd-resizing");
+    });
+
+    handle.addEventListener("click", (e) => e.stopPropagation());
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -863,6 +914,7 @@
     restoreInjectedCards();
     document.querySelectorAll(".cbd-checkbox-label").forEach((el) => el.remove());
     isDownloading = false;
+    resizeActive = false;
   }
 
   function restoreInjectedCards() {
