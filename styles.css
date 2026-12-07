@@ -88,9 +88,9 @@ html[data-cbd-theme="dark"] {
   all: initial;
 
   position: fixed !important;
-  right:    20px  !important;
-  top:      120px !important;
-  z-index:  2147483647 !important;
+  right:  20px;
+  top:    120px;
+  z-index: 2147483647 !important;
 
   width: var(--cbd-panel-width);
 
