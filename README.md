@@ -30,11 +30,24 @@ Regular uploaded files are treated as binary Drive attachments. They are downloa
 
 ## Install locally
 
+### Chrome
+
 1. Download or clone this repository.
 2. In Chrome, open `chrome://extensions/`.
 3. Enable **Developer mode**.
 4. Choose **Load unpacked** and select this repository folder.
 5. Open Google Classroom. The panel appears when supported attachment cards are detected.
+
+### Firefox
+
+This extension is maintained on the `firefox` branch and is compatible with Firefox 109+ (Manifest V3).
+
+1. Switch to the `firefox` branch or download the Firefox build.
+2. In Firefox, open `about:debugging#/runtime/this-firefox`.
+3. Click **Load Temporary Add-on…** and select the `manifest.json` file from this repository.
+4. Open Google Classroom. The panel appears when supported attachment cards are detected.
+
+> Temporary add-ons are removed when you restart Firefox. For a permanent install, package the folder as a `.xpi` and load it, or submit to addons.mozilla.org.
 
 The manifest targets Chrome and uses the `chrome.*` extension APIs. The Firefox build is maintained on the separate `firefox` branch.
 
