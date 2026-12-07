@@ -489,6 +489,29 @@ input.cbd-checkbox:focus-visible + .cbd-checkmark {
   border-color: var(--cbd-primary);
 }
 
+/* ══════════════════════════════════════════════════════════════════
+   Reduced motion — respect prefers-reduced-motion
+   ══════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  #cbd-toolbar {
+    animation:  none !important;
+    transition: none !important;
+  }
+  #cbd-toolbar.cbd-dragging {
+    transition: none !important;
+  }
+  .cbd-btn:active { transform: none !important; }
+  .cbd-progress-fill { transition: none !important; }
+  input.cbd-checkbox:hover + .cbd-checkmark,
+  input.cbd-checkbox:focus-visible + .cbd-checkmark {
+    transition: none !important;
+  }
+  .cbd-checkbox-label { transition: none !important; }
+  .cbd-format-select { transition: none !important; }
+  @keyframes cbd-slide-in { from { transform: none; } to { transform: none; } }
+  @keyframes cbd-spin     { from { transform: none; } to { transform: none; } }
+}
+
 /* ── Per-card Checkbox Overlay Label ───────────────────────────── */
 .cbd-checkbox-label {
   all:      initial;

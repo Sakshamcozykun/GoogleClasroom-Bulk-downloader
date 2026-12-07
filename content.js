@@ -90,6 +90,7 @@
   let dragOffsetX      = 0, dragOffsetY = 0;
   let panelLeft        = null, panelTop = null;
   let currentTheme     = null; // "light" | "dark" (resolved at init)
+  let manualTheme      = false; // true once the user has manually toggled the theme
   let lastUrl          = location.href;
 
   chrome.runtime.onMessage.addListener((message) => {
@@ -125,9 +126,16 @@
     try {
       chrome.storage.local.get([THEME_KEY], (res) => {
         const stored = res && res[THEME_KEY];
-        cb(stored === "light" || stored === "dark" ? stored : detectSystemTheme());
+        if (stored === "light" || stored === "dark") {
+          manualTheme = true;
+          cb(stored);
+        } else {
+          manualTheme = false;
+          cb(detectSystemTheme());
+        }
       });
     } catch (_) {
+      manualTheme = false;
       cb(detectSystemTheme());
     }
   }
@@ -137,6 +145,7 @@
   }
 
   function toggleTheme() {
+    manualTheme = true;
     const next = currentTheme === "dark" ? "light" : "dark";
     applyTheme(next);
     saveThemePref(next);
@@ -166,6 +175,15 @@
   }
 
   loadThemePref((t) => applyTheme(t));
+
+  // Follow system theme changes unless the user has made a manual choice.
+  if (window.matchMedia) {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+      if (!manualTheme) {
+        applyTheme(e.matches ? "dark" : "light");
+      }
+    });
+  }
 
   // ── DOM-state visibility — TRUE if element is rendered in the document,
   //    regardless of scroll position. getBoundingClientRect() must NOT be
@@ -491,6 +509,7 @@
         <button class="cbd-icon-btn" id="cbd-refresh-btn" title="Refresh checkboxes" aria-label="Refresh checkboxes">↺</button>
         <button class="cbd-icon-btn" id="cbd-theme-btn" title="Toggle theme" aria-label="Toggle theme">☾</button>
         <button class="cbd-icon-btn" id="cbd-collapse-btn" title="Collapse" aria-label="Collapse">−</button>
+        <button class="cbd-icon-btn" id="cbd-close-btn" title="Close panel" aria-label="Close panel">✕</button>
       </div>
       <div class="cbd-panel-body" id="cbd-panel-body">
         <label class="cbd-select-all-label">
@@ -525,6 +544,15 @@
       body.style.display = isHidden ? "" : "none";
       btn.textContent    = isHidden ? "−" : "+";
     });
+    toolbar.querySelector("#cbd-collapse-btn").addEventListener("mousedown", (e) => e.stopPropagation());
+
+    toolbar.querySelector("#cbd-close-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      toolbar.style.display = "none";
+      setStatus("Panel hidden — click Refresh to restore it.", "success");
+      setTimeout(() => setStatus(""), 3000);
+    });
+    toolbar.querySelector("#cbd-close-btn").addEventListener("mousedown", (e) => e.stopPropagation());
 
     toolbar.querySelector("#cbd-refresh-btn").addEventListener("click", (e) => {
       e.stopPropagation();
