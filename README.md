@@ -14,7 +14,8 @@ A Chrome Manifest V3 extension that adds a bulk-download panel to Google Classro
   - **Downloads (default)** — straight to Downloads, with an optional subfolder such as `Classroom/CSE`.
   - **Choose folder for this batch** — pick any folder once and all selected files are written there, with no repeated dialogs.
   - **Ask for each file** — the browser's Save As dialog per file.
-- Drag, minimize to an icon, refresh, and theme the panel. The theme preference is stored locally.
+- Drag, resize from any corner, minimize to an icon, refresh, and theme the panel. The theme preference is stored locally.
+- The format note can be dismissed (✕) and stays hidden after that.
 - Follow Google Classroom single-page navigation and dynamically rendered attachment cards.
 - Use the Classroom account index from the page URL when building download links.
 

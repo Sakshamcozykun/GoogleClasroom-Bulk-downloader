@@ -23,6 +23,7 @@
   const SAVE_FOLDER_KEY      = "cbd-save-folder"; // subfolder inside Downloads
   const SAVE_AS_KEY          = "cbd-save-as";     // legacy key (migrated to mode)
   const SAVE_MODES           = ["downloads", "folder", "ask"];
+  const HINT_KEY             = "cbd-format-hint-dismissed";
 
   // ── Drive / Docs URL regexes ───────────────────────────────────
   const DRIVE_FILE_VIEW_RE = /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/;
@@ -97,8 +98,10 @@
   let currentTheme     = null; // "light" | "dark" (resolved at init)
   let manualTheme      = false; // true once the user has manually toggled the theme
   let resizeActive     = false;
+  let resizeDir        = "se"; // "nw" | "ne" | "sw" | "se"
   let resizeStartX     = 0, resizeStartY = 0;
   let resizeStartWidth = 0, resizeStartHeight = 0;
+  let resizeStartLeft  = 0, resizeStartTop = 0;
   let shortcutsHintVisible = false;
   let lastUrl          = location.href;
   // True when the user explicitly closed the panel (X button / Escape).
@@ -109,6 +112,7 @@
   // Save-location preferences.
   let saveFolder       = "";         // subfolder relative to Downloads
   let saveMode         = "downloads"; // "downloads" | "folder" | "ask"
+  let hintDismissed    = false;       // hide the format note once dismissed
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === "BULK_DOWNLOAD_PROGRESS" && isDownloading) {
@@ -251,6 +255,32 @@
     updateSavePreview();
   }
 
+  // ══════════════════════════════════════════════════════════════
+  //  DISMISSIBLE FORMAT HINT
+  // ══════════════════════════════════════════════════════════════
+
+  function applyHintVisibility() {
+    const hint = document.getElementById("cbd-format-hint");
+    if (hint) hint.style.display = hintDismissed ? "none" : "";
+  }
+
+  function loadHintPref(cb) {
+    try {
+      chrome.storage.local.get([HINT_KEY], (res) => {
+        hintDismissed = !!(res && res[HINT_KEY]);
+        if (typeof cb === "function") cb();
+      });
+    } catch (_) {
+      if (typeof cb === "function") cb();
+    }
+  }
+
+  function dismissHint() {
+    hintDismissed = true;
+    applyHintVisibility();
+    try { chrome.storage.local.set({ [HINT_KEY]: true }); } catch (_) {}
+  }
+
   // ═══════════════════════════════════════════════════════════════
   //  KEYBOARD SHORTCUTS
   // ═══════════════════════════════════════════════════════════════
@@ -351,6 +381,7 @@
 
   loadThemePref((t) => applyTheme(t));
   loadSavePrefs(() => syncSaveControls());
+  loadHintPref(() => applyHintVisibility());
 
   // Follow system theme changes unless the user has made a manual choice.
   if (window.matchMedia) {
@@ -675,6 +706,7 @@
     }
     updateToolbarState();
     syncSaveControls();
+    applyHintVisibility();
   }
 
   function buildToolbar() {
@@ -706,9 +738,13 @@
           <label class="cbd-format-label" for="cbd-format-select">Format</label>
           <select class="cbd-format-select" id="cbd-format-select">${fmtOptions}</select>
         </div>
-        <p class="cbd-format-hint">
-          Native Google Docs, Sheets &amp; Slides convert perfectly. Files the teacher uploaded (PDF, PPTX, etc.) keep their original format. Uploaded .pptx files are already editable in PowerPoint; Google has no legacy .ppt export.
-        </p>
+        <div class="cbd-format-hint" id="cbd-format-hint">
+          <span class="cbd-format-hint-text">
+            Native Google Docs, Sheets &amp; Slides convert perfectly. Files the teacher uploaded (PDF, PPTX, etc.) keep their original format. Uploaded .pptx files are already editable in PowerPoint; Google has no legacy .ppt export.
+          </span>
+          <button class="cbd-hint-dismiss" id="cbd-hint-dismiss" type="button"
+                  title="Dismiss this note" aria-label="Dismiss this note">✕</button>
+        </div>
         <div class="cbd-save-block">
           <div class="cbd-save-head">
             <label class="cbd-format-label" for="cbd-save-mode">Save to</label>
@@ -742,7 +778,10 @@
           <span class="cbd-kbd">?</span> Help
         </div>
       </div>
-      <div class="cbd-resize-handle" id="cbd-resize-handle" aria-hidden="true"></div>
+      <div class="cbd-resize-handle cbd-resize-nw" data-resize="nw" aria-hidden="true"></div>
+      <div class="cbd-resize-handle cbd-resize-ne" data-resize="ne" aria-hidden="true"></div>
+      <div class="cbd-resize-handle cbd-resize-sw" data-resize="sw" aria-hidden="true"></div>
+      <div class="cbd-resize-handle cbd-resize-se" data-resize="se" aria-hidden="true"></div>
     `;
 
     toolbar.querySelector("#cbd-collapse-btn").addEventListener("click", (e) => {
@@ -808,6 +847,14 @@
     });
 
     updateSavePreview();
+
+    const hintDismiss = toolbar.querySelector("#cbd-hint-dismiss");
+    hintDismiss.addEventListener("click", (e) => {
+      e.stopPropagation();
+      dismissHint();
+    });
+    hintDismiss.addEventListener("mousedown", (e) => e.stopPropagation());
+    applyHintVisibility();
 
     attachDragHandlers(toolbar);
     attachResizeHandlers(toolbar);
@@ -931,16 +978,42 @@
       if (resizeActive) {
         const t = document.getElementById(TOOLBAR_ID);
         if (!t || collapsed) return;
-        // Never let the panel grow past the viewport, otherwise the resize
-        // handle and buttons end up off-screen and the drag feels stuck.
-        const maxW = Math.max(210, Math.min(640, window.innerWidth  - 24));
-        const maxH = Math.max(260, Math.min(720, window.innerHeight - 24));
-        const nw = Math.max(210, Math.min(resizeStartWidth  + (e.clientX - resizeStartX), maxW));
-        const nh = Math.max(260, Math.min(resizeStartHeight + (e.clientY - resizeStartY), maxH));
+
+        const dx = e.clientX - resizeStartX;
+        const dy = e.clientY - resizeStartY;
+        const pad = 8;
+        const maxW = Math.min(640, window.innerWidth  - pad);
+        const maxH = Math.min(720, window.innerHeight - pad);
+
+        let nw = resizeStartWidth, nh = resizeStartHeight;
+        let nl = resizeStartLeft,  nt = resizeStartTop;
+
+        if (resizeDir.includes("e")) {
+          const limit = Math.min(maxW, window.innerWidth - pad - resizeStartLeft);
+          nw = Math.max(210, Math.min(resizeStartWidth + dx, limit));
+        } else if (resizeDir.includes("w")) {
+          const limit = Math.min(maxW, resizeStartLeft + resizeStartWidth);
+          nw = Math.max(210, Math.min(resizeStartWidth - dx, limit));
+          nl = resizeStartLeft + (resizeStartWidth - nw);
+        }
+
+        if (resizeDir.includes("s")) {
+          const limit = Math.min(maxH, window.innerHeight - pad - resizeStartTop);
+          nh = Math.max(260, Math.min(resizeStartHeight + dy, limit));
+        } else if (resizeDir.includes("n")) {
+          const limit = Math.min(maxH, resizeStartTop + resizeStartHeight);
+          nh = Math.max(260, Math.min(resizeStartHeight - dy, limit));
+          nt = resizeStartTop + (resizeStartHeight - nh);
+        }
+
         t.style.width  = `${nw}px`;
         t.style.height = `${nh}px`;
+        t.style.left   = `${nl}px`;
+        t.style.top    = `${nt}px`;
         panelWidth  = nw;
         panelHeight = nh;
+        panelLeft   = nl;
+        panelTop    = nt;
         return;
       }
     };
@@ -967,22 +1040,33 @@
   // ── Resize ───────────────────────────────────────────────────────
 
   function attachResizeHandlers(toolbar) {
-    const handle = toolbar.querySelector("#cbd-resize-handle");
-    if (!handle) return;
+    toolbar.querySelectorAll(".cbd-resize-handle").forEach((handle) => {
+      handle.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || collapsed) return;
+        e.preventDefault();
+        e.stopPropagation();
 
-    handle.addEventListener("mousedown", (e) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      const rect = toolbar.getBoundingClientRect();
-      resizeStartX     = e.clientX;
-      resizeStartY     = e.clientY;
-      resizeStartWidth = rect.width;
-      resizeStartHeight = rect.height;
-      resizeActive = true;
-      toolbar.classList.add("cbd-resizing");
+        const rect = toolbar.getBoundingClientRect();
+        resizeDir         = handle.dataset.resize || "se";
+        resizeStartX      = e.clientX;
+        resizeStartY      = e.clientY;
+        resizeStartWidth  = rect.width;
+        resizeStartHeight = rect.height;
+        resizeStartLeft   = rect.left;
+        resizeStartTop    = rect.top;
+
+        // Anchor the panel with left/top so west/north corners can move it.
+        toolbar.style.right  = "auto";
+        toolbar.style.bottom = "auto";
+        toolbar.style.left   = `${rect.left}px`;
+        toolbar.style.top    = `${rect.top}px`;
+
+        resizeActive = true;
+        toolbar.classList.add("cbd-resizing");
+      });
+
+      handle.addEventListener("click", (e) => e.stopPropagation());
     });
-
-    handle.addEventListener("click", (e) => e.stopPropagation());
   }
 
   // ══════════════════════════════════════════════════════════════
