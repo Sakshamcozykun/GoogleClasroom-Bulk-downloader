@@ -19,8 +19,10 @@
   const CHECKBOX_CLASS       = "cbd-checkbox";
   const OBSERVER_DEBOUNCE_MS = 700;
   const THEME_KEY            = "cbd-theme"; // "light" | "dark"
+  const SAVE_MODE_KEY        = "cbd-save-mode";   // "downloads" | "folder" | "ask"
   const SAVE_FOLDER_KEY      = "cbd-save-folder"; // subfolder inside Downloads
-  const SAVE_AS_KEY          = "cbd-save-as";     // boolean, prompt each file
+  const SAVE_AS_KEY          = "cbd-save-as";     // legacy key (migrated to mode)
+  const SAVE_MODES           = ["downloads", "folder", "ask"];
 
   // ── Drive / Docs URL regexes ───────────────────────────────────
   const DRIVE_FILE_VIEW_RE = /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/;
@@ -105,8 +107,8 @@
   // True when the body is collapsed to just the header.
   let collapsed        = false;
   // Save-location preferences.
-  let saveFolder       = "";    // relative to the Downloads folder
-  let askEachTime      = false; // show the browser's Save As dialog per file
+  let saveFolder       = "";         // subfolder relative to Downloads
+  let saveMode         = "downloads"; // "downloads" | "folder" | "ask"
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === "BULK_DOWNLOAD_PROGRESS" && isDownloading) {
@@ -192,9 +194,19 @@
 
   function loadSavePrefs(cb) {
     try {
-      chrome.storage.local.get([SAVE_FOLDER_KEY, SAVE_AS_KEY], (res) => {
-        saveFolder  = sanitizeFolderPref(res && res[SAVE_FOLDER_KEY]);
-        askEachTime = !!(res && res[SAVE_AS_KEY]);
+      chrome.storage.local.get([SAVE_MODE_KEY, SAVE_FOLDER_KEY, SAVE_AS_KEY], (res) => {
+        saveFolder = sanitizeFolderPref(res && res[SAVE_FOLDER_KEY]);
+
+        const storedMode = res && res[SAVE_MODE_KEY];
+        if (SAVE_MODES.includes(storedMode)) {
+          saveMode = storedMode;
+        } else if (res && res[SAVE_AS_KEY] === true) {
+          // Migrate the old "ask each file" checkbox.
+          saveMode = "ask";
+        } else {
+          saveMode = "downloads";
+        }
+
         if (typeof cb === "function") cb();
       });
     } catch (_) {
@@ -205,16 +217,22 @@
   function saveSavePrefs() {
     try {
       chrome.storage.local.set({
+        [SAVE_MODE_KEY]:   saveMode,
         [SAVE_FOLDER_KEY]: saveFolder,
-        [SAVE_AS_KEY]:     askEachTime,
       });
     } catch (_) {}
   }
 
   function updateSavePreview() {
-    const el = document.getElementById("cbd-save-preview");
+    const el   = document.getElementById("cbd-save-preview");
+    const wrap = document.getElementById("cbd-subfolder-wrap");
+    if (wrap) wrap.style.display = saveMode === "downloads" ? "" : "none";
     if (!el) return;
-    if (askEachTime) {
+
+    if (saveMode === "folder") {
+      el.textContent = "Pick once per batch";
+      el.title = "Choose a folder once, then every selected file is saved there.";
+    } else if (saveMode === "ask") {
       el.textContent = "Ask each file";
       el.title = "A Save As dialog opens for every download.";
     } else {
@@ -226,10 +244,10 @@
 
   // Apply loaded preferences to the controls if the toolbar already exists.
   function syncSaveControls() {
+    const modeSelect  = document.getElementById("cbd-save-mode");
     const folderInput = document.getElementById("cbd-save-folder");
-    const askInput    = document.getElementById("cbd-save-as");
+    if (modeSelect)  modeSelect.value  = saveMode;
     if (folderInput) folderInput.value = saveFolder;
-    if (askInput)    askInput.checked  = askEachTime;
     updateSavePreview();
   }
 
@@ -693,15 +711,20 @@
         </p>
         <div class="cbd-save-block">
           <div class="cbd-save-head">
-            <label class="cbd-format-label" for="cbd-save-folder">Save location</label>
+            <label class="cbd-format-label" for="cbd-save-mode">Save to</label>
             <span class="cbd-save-preview" id="cbd-save-preview">Downloads</span>
           </div>
-          <input class="cbd-save-folder" id="cbd-save-folder" type="text"
-                 placeholder="e.g. Classroom/CSE (inside Downloads)" spellcheck="false" autocomplete="off" />
-          <label class="cbd-ask-row" title="Show the browser's Save As dialog for every file">
-            <input type="checkbox" id="cbd-save-as" />
-            <span>Ask where to save each file</span>
-          </label>
+          <select class="cbd-save-select" id="cbd-save-mode">
+            <option value="downloads">Downloads (default)</option>
+            <option value="folder">Choose folder for this batch</option>
+            <option value="ask">Ask for each file</option>
+          </select>
+          <div class="cbd-subfolder-wrap" id="cbd-subfolder-wrap">
+            <input class="cbd-save-folder" id="cbd-save-folder" type="text"
+                   placeholder="Subfolder (optional), e.g. Classroom/CSE"
+                   title="A subfolder inside your Downloads folder."
+                   spellcheck="false" autocomplete="off" />
+          </div>
         </div>
         <div class="cbd-btn-row">
           <button class="cbd-btn cbd-btn-secondary" id="cbd-clear-btn">Clear</button>
@@ -762,6 +785,14 @@
       selectedFormat = e.target.value;
     });
 
+    const modeSelect = toolbar.querySelector("#cbd-save-mode");
+    modeSelect.value = saveMode;
+    modeSelect.addEventListener("change", (e) => {
+      saveMode = SAVE_MODES.includes(e.target.value) ? e.target.value : "downloads";
+      saveSavePrefs();
+      updateSavePreview();
+    });
+
     const folderInput = toolbar.querySelector("#cbd-save-folder");
     folderInput.value = saveFolder;
     folderInput.addEventListener("input", (e) => {
@@ -772,14 +803,6 @@
     folderInput.addEventListener("blur", () => {
       saveFolder = sanitizeFolderPref(folderInput.value);
       folderInput.value = saveFolder;
-      saveSavePrefs();
-      updateSavePreview();
-    });
-
-    const askInput = toolbar.querySelector("#cbd-save-as");
-    askInput.checked = askEachTime;
-    askInput.addEventListener("change", (e) => {
-      askEachTime = e.target.checked;
       saveSavePrefs();
       updateSavePreview();
     });
@@ -1022,13 +1045,36 @@
     }));
 
     showProgress(0, files.length);
+
+    // "Choose folder for this batch": one directory picker, then every file
+    // is written there by the companion page (no repeated Save As dialogs).
+    if (saveMode === "folder") {
+      setStatus(`Opening folder picker for ${files.length} file${files.length !== 1 ? "s" : ""}…`);
+      try {
+        const response = await chrome.runtime.sendMessage({ type: "OPEN_BATCH_SAVE", files });
+        if (response && response.ok) {
+          setStatus(`Pick a folder in the new tab — all ${files.length} files go there.`, "success");
+          showProgress(files.length, files.length);
+        } else {
+          setStatus("❌ Could not open the folder picker.", "error");
+        }
+      } catch (err) {
+        setStatus(`❌ ${err.message}`, "error");
+      } finally {
+        isDownloading = false;
+        updateToolbarState();
+        setTimeout(hideProgress, 3000);
+      }
+      return;
+    }
+
     setStatus(`Preparing ${files.length} file${files.length !== 1 ? "s" : ""}…`);
 
     try {
       const response = await chrome.runtime.sendMessage({
         type: "BULK_DOWNLOAD", files, format: selectedFormat,
-        saveFolder: sanitizeFolderPref(saveFolder),
-        askEachTime,
+        saveFolder: saveMode === "downloads" ? sanitizeFolderPref(saveFolder) : "",
+        askEachTime: saveMode === "ask",
       });
 
       if (response?.results) {
@@ -1036,7 +1082,12 @@
         const failed  = response.results.filter((r) => !r.success);
         showProgress(files.length, files.length);
         if (failed.length === 0) {
-          setStatus(`✅ ${ok} sent to Downloads!`, "success");
+          setStatus(
+            saveMode === "ask"
+              ? `✅ ${ok} Save dialog${ok !== 1 ? "s" : ""} opened.`
+              : `✅ ${ok} sent to Downloads!`,
+            "success"
+          );
         } else {
           // Show first failure reason so user knows what went wrong
           const firstErr = failed[0].error || "unknown error";

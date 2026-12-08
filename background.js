@@ -9,10 +9,66 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === "OPEN_BATCH_SAVE") {
+    openBatchSave(message.files, sendResponse);
+    return true;
+  }
+
   if (message.type === "PING") {
     sendResponse({ status: "ok" });
   }
 });
+
+function isAllowedDownloadUrl(url) {
+  return typeof url === "string" &&
+    /^https:\/\/(drive\.usercontent\.google\.com|docs\.google\.com)\//.test(url);
+}
+
+// Opens the extension page that lets the user pick one folder and write the
+// whole batch into it via the File System Access API.
+function openBatchSave(files, sendResponse) {
+  if (!Array.isArray(files) || files.length === 0) {
+    sendResponse({ ok: false, error: "No files selected." });
+    return;
+  }
+
+  const safeFiles = files
+    .filter((file) => file && isAllowedDownloadUrl(file.url))
+    .map((file) => ({
+      url: file.url,
+      filename: typeof file.filename === "string" ? file.filename : "",
+    }));
+
+  if (safeFiles.length === 0) {
+    sendResponse({ ok: false, error: "No valid download URLs." });
+    return;
+  }
+
+  const jobId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const key = `cbd-job-${jobId}`;
+
+  try {
+    chrome.storage.session.set({
+      [key]: { files: safeFiles, createdAt: Date.now() },
+    }, () => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+        return;
+      }
+      chrome.tabs.create({
+        url: chrome.runtime.getURL(`batch-save.html?job=${encodeURIComponent(jobId)}`),
+      }, () => {
+        if (chrome.runtime.lastError) {
+          sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+          return;
+        }
+        sendResponse({ ok: true, jobId, count: safeFiles.length });
+      });
+    });
+  } catch (err) {
+    sendResponse({ ok: false, error: err.message });
+  }
+}
 
 function handleBulkDownload(files, sender, sendResponse, options = {}) {
   if (!Array.isArray(files)) {

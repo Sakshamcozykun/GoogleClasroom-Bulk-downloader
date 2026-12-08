@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Save Classroom files</title>
+  <link rel="stylesheet" href="batch-save.css" />
+</head>
+<body>
+  <main class="card">
+    <header class="head">
+      <div class="logo" aria-hidden="true">⬇</div>
+      <div>
+        <h1>Save files to one folder</h1>
+        <p id="subtitle" class="subtitle">Loading selected files…</p>
+      </div>
+    </header>
+
+    <section class="body">
+      <ul id="file-list" class="file-list" aria-live="polite"></ul>
+
+      <div id="progress-wrap" class="progress-wrap" hidden>
+        <div class="bar"><div id="progress-fill" class="fill"></div></div>
+        <span id="progress-text" class="progress-text"></span>
+      </div>
+
+      <p id="message" class="message" role="status"></p>
+
+      <div class="actions">
+        <button id="pick-btn" class="btn primary" type="button" disabled>Choose folder &amp; save</button>
+        <button id="fallback-btn" class="btn secondary" type="button" hidden>Use Downloads instead</button>
+        <button id="close-btn" class="btn secondary" type="button" hidden>Close tab</button>
+      </div>
+
+      <p class="note">
+        Chrome asks for access to the chosen folder once. Every selected file is
+        written directly into it, so there are no repeated Save As dialogs.
+      </p>
+    </section>
+  </main>
+
+  <script src="batch-save.js"></script>
+</body>
+</html>

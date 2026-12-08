@@ -10,7 +10,10 @@ A Chrome Manifest V3 extension that adds a bulk-download panel to Google Classro
 - Export Google Docs as DOCX or PDF, Sheets as XLSX or PDF, Slides as PPTX or PDF, and Forms as PDF.
 - Download standard Drive attachments in their original format. If the extension cannot determine a filename extension, Chrome can use the filename suggested by the server.
 - Track download requests with a progress indicator and per-file result reporting.
-- Choose a subfolder inside Downloads (for example `Classroom/CSE`) or enable **Ask where to save each file** to pick any location through the browser's Save As dialog. Preferences are stored locally.
+- Three save modes, remembered locally:
+  - **Downloads (default)** — straight to Downloads, with an optional subfolder such as `Classroom/CSE`.
+  - **Choose folder for this batch** — pick any folder once and all selected files are written there, with no repeated dialogs.
+  - **Ask for each file** — the browser's Save As dialog per file.
 - Drag, minimize to an icon, refresh, and theme the panel. The theme preference is stored locally.
 - Follow Google Classroom single-page navigation and dynamically rendered attachment cards.
 - Use the Classroom account index from the page URL when building download links.
@@ -27,7 +30,15 @@ Google Docs, Sheets and Slides only export Office Open XML formats (`.docx`, `.x
 
 ### Save location
 
-Chrome extensions may only write inside the user's Downloads folder without prompting, optionally into subfolders. The **Save location** field sets that subfolder relative to Downloads. Enable **Ask where to save each file** to get the browser's Save As dialog for every file, which allows choosing any absolute folder. Settings are stored in `chrome.storage.local`.
+The **Save to** selector has three modes, stored in `chrome.storage.local`:
+
+| Mode | Behavior |
+| --- | --- |
+| **Downloads (default)** | Saves into Downloads. The optional subfolder field nests files under a path such as `Classroom/CSE`. |
+| **Choose folder for this batch** | Opens a companion extension page. Pick a folder once; every selected file in that batch is written directly into it using the File System Access API. No dialog per file. |
+| **Ask for each file** | Uses the browser's Save As dialog for every file, allowing any absolute location each time. |
+
+Chrome's downloads API cannot silently write to an arbitrary absolute path. The batch mode gets around this by asking for folder access once (a single permission picker) and then writing the fetched files through that directory handle. It requires Chrome/Edge, an account that can access the files, and stays within the folder you grant. If a batch contains a file Google refuses to serve (for example after a sign-in expiry), that row is marked failed and only the failed files can be retried.
 
 | Classroom attachment | Original | PDF | DOCX | PPTX |
 | --- | --- | --- | --- | --- |
@@ -65,8 +76,8 @@ The manifest targets Chrome and uses the `chrome.*` extension APIs. The Firefox 
 1. Open a Classroom assignment or page containing Drive attachments.
 2. Select attachment checkboxes, or use **Select All**.
 3. Choose an output format for Google Workspace files. Leave **Original** selected to export Workspace files in their normal downloadable format and download Drive uploads unchanged.
-4. Optionally set a **Save location** subfolder under Downloads, or tick **Ask where to save each file**.
-5. Choose **Download** and review the status and progress in the panel.
+4. Optionally change **Save to**: keep **Downloads (default)**, use **Choose folder for this batch** to pick one destination for all selected files, or use **Ask for each file**.
+5. Choose **Download** and review the status and progress in the panel. In batch-folder mode a new tab opens for the single folder picker and shows per-file progress.
 
 ### Keyboard shortcuts
 
@@ -85,7 +96,8 @@ Downloads require access to the attached files in the signed-in Google account. 
 
 - `manifest.json` - Manifest V3 metadata, permissions, host access, and content-script registration.
 - `content.js` - Attachment detection, toolbar UI, format selection, filename handling, and download requests.
-- `background.js` - Download request handling through `chrome.downloads`.
+- `background.js` - Download request handling through `chrome.downloads`, and batch-job handoff.
+- `batch-save.html` / `batch-save.js` / `batch-save.css` - One-time folder picker that writes a whole batch with the File System Access API.
 - `styles.css` - Toolbar, checkbox, theme, and progress styling.
 - `icons/` - Extension icons.
 

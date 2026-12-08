@@ -1,0 +1,220 @@
+:root {
+  --bg:        #f1f3f4;
+  --card:      #ffffff;
+  --surface:   #f8f9fa;
+  --border:    #dadce0;
+  --text:      #202124;
+  --secondary: #5f6368;
+  --primary:   #137333;
+  --primary-h: #0d5626;
+  --success:   #137333;
+  --warning:   #b06000;
+  --error:     #c5221f;
+  --shadow:    0 8px 28px rgba(60, 64, 67, .22);
+  --font:      "Google Sans", Roboto, Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:        #202124;
+    --card:      #292a2d;
+    --surface:   #303134;
+    --border:    #3c4043;
+    --text:      #e8eaed;
+    --secondary: #9aa0a6;
+    --primary:   #34a853;
+    --primary-h: #2d9147;
+    --success:   #81c995;
+    --warning:   #fdd663;
+    --error:     #f28b82;
+    --shadow:    0 8px 28px rgba(0, 0, 0, .5);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--bg);
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  padding: 40px 16px;
+}
+
+.card {
+  width: 100%;
+  max-width: 560px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 20px 22px;
+  background: linear-gradient(135deg, var(--primary) 0%, #34a853 100%);
+  color: #fff;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .18);
+  font-size: 20px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+
+.subtitle {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  opacity: .9;
+}
+
+.body { padding: 20px 22px 22px; }
+
+.file-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.file-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+
+.file-list li:last-child { border-bottom: none; }
+
+.file-icon {
+  width: 18px;
+  text-align: center;
+  flex-shrink: 0;
+  color: var(--secondary);
+}
+
+.file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-status {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+
+.file-status.ok      { color: var(--success); }
+.file-status.err     { color: var(--error); }
+.file-status.pending { color: var(--warning); }
+
+.progress-wrap { margin: 0 0 14px; }
+
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--primary) 0%, #34a853 100%);
+  transition: width .2s ease;
+}
+
+.progress-text {
+  display: block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--secondary);
+}
+
+.message {
+  min-height: 18px;
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--secondary);
+}
+
+.message.ok  { color: var(--success); }
+.message.err { color: var(--error); }
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 100px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, opacity .15s ease, transform .15s ease;
+}
+
+.btn:active { transform: scale(.98); }
+
+.btn.primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn.primary:hover:not(:disabled) { background: var(--primary-h); }
+
+.btn.secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  flex: 0 0 auto;
+}
+
+.btn.secondary:hover { background: var(--border); }
+
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.note {
+  margin: 16px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--secondary);
+}
