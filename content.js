@@ -597,6 +597,7 @@
       <div class="cbd-drag-handle" id="cbd-drag-handle">
         <span class="cbd-drag-dots" aria-hidden="true">⠿</span>
         <span class="cbd-panel-title">Bulk Download</span>
+        <button class="cbd-icon-btn cbd-mini-btn" id="cbd-mini-btn" title="Expand panel" aria-label="Expand panel">⬇</button>
         <button class="cbd-icon-btn" id="cbd-refresh-btn" title="Refresh checkboxes" aria-label="Refresh checkboxes">↺</button>
         <button class="cbd-icon-btn" id="cbd-theme-btn" title="Toggle theme" aria-label="Toggle theme">☾</button>
         <button class="cbd-icon-btn" id="cbd-collapse-btn" title="Collapse" aria-label="Collapse">−</button>
@@ -640,6 +641,12 @@
       setCollapsed(!collapsed);
     });
     toolbar.querySelector("#cbd-collapse-btn").addEventListener("mousedown", (e) => e.stopPropagation());
+
+    toolbar.querySelector("#cbd-mini-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      setCollapsed(false);
+    });
+    toolbar.querySelector("#cbd-mini-btn").addEventListener("mousedown", (e) => e.stopPropagation());
 
     toolbar.querySelector("#cbd-close-btn").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -686,9 +693,8 @@
 
   // ── Open / close / collapse ───────────────────────────────────
 
-  // Collapse keeps only the header visible. The old code merely hid the body,
-  // but #cbd-toolbar's min-height kept the panel tall and an explicit resize
-  // height left a large empty box — it looked like minimizing did nothing.
+  // Collapse shrinks the panel down to a single circular icon. Clicking that
+  // icon (or the collapse button again) restores the previous size.
   function setCollapsed(next) {
     const toolbar = document.getElementById(TOOLBAR_ID);
     collapsed = next;
@@ -719,6 +725,7 @@
     // Re-sync in case the page changed while the panel was closed.
     runInjection();
     hideRestoreButton();
+    setCollapsed(false);
     const toolbar = document.getElementById(TOOLBAR_ID);
     if (toolbar) toolbar.style.display = "";
   }
