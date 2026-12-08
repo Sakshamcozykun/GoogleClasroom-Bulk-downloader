@@ -97,6 +97,11 @@
   let resizeStartWidth = 0, resizeStartHeight = 0;
   let shortcutsHintVisible = false;
   let lastUrl          = location.href;
+  // True when the user explicitly closed the panel (X button / Escape).
+  // While true, DOM mutations must NOT bring the panel back.
+  let panelClosed      = false;
+  // True when the body is collapsed to just the header.
+  let collapsed        = false;
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === "BULK_DOWNLOAD_PROGRESS" && isDownloading) {
@@ -193,11 +198,9 @@
       // Always allow Escape to close the panel
       if (e.key === "Escape") {
         const toolbar = document.getElementById(TOOLBAR_ID);
-        if (toolbar && toolbar.style.display !== "none") {
+        if (toolbar && !panelClosed && toolbar.style.display !== "none") {
           e.preventDefault();
-          toolbar.style.display = "none";
-          setStatus("Panel hidden — click Refresh to restore it.", "success");
-          setTimeout(() => setStatus(""), 3000);
+          closePanel();
         }
         return;
       }
@@ -322,14 +325,20 @@
     if (cards.length === 0) {
       const existing = document.getElementById(TOOLBAR_ID);
       if (existing) existing.style.display = "none";
+      hideRestoreButton();
       return;
     }
 
     injectCheckboxes(cards);
     injectOrUpdateToolbar();
 
+    // Respect an explicit close: DOM mutations (including the page's own
+    // re-renders) alongside status updates repeatedly fire runInjection and
+    // used to force the panel back into view a few seconds after closing.
     const toolbar = document.getElementById(TOOLBAR_ID);
-    if (toolbar) toolbar.style.display = "";
+    if (toolbar) toolbar.style.display = panelClosed ? "none" : "";
+    if (panelClosed) showRestoreButton();
+    else hideRestoreButton();
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -628,19 +637,13 @@
 
     toolbar.querySelector("#cbd-collapse-btn").addEventListener("click", (e) => {
       e.stopPropagation();
-      const body     = toolbar.querySelector("#cbd-panel-body");
-      const btn      = toolbar.querySelector("#cbd-collapse-btn");
-      const isHidden = body.style.display === "none";
-      body.style.display = isHidden ? "" : "none";
-      btn.textContent    = isHidden ? "−" : "+";
+      setCollapsed(!collapsed);
     });
     toolbar.querySelector("#cbd-collapse-btn").addEventListener("mousedown", (e) => e.stopPropagation());
 
     toolbar.querySelector("#cbd-close-btn").addEventListener("click", (e) => {
       e.stopPropagation();
-      toolbar.style.display = "none";
-      setStatus("Panel hidden — click Refresh to restore it.", "success");
-      setTimeout(() => setStatus(""), 3000);
+      closePanel();
     });
     toolbar.querySelector("#cbd-close-btn").addEventListener("mousedown", (e) => e.stopPropagation());
 
@@ -681,6 +684,74 @@
     return toolbar;
   }
 
+  // ── Open / close / collapse ───────────────────────────────────
+
+  // Collapse keeps only the header visible. The old code merely hid the body,
+  // but #cbd-toolbar's min-height kept the panel tall and an explicit resize
+  // height left a large empty box — it looked like minimizing did nothing.
+  function setCollapsed(next) {
+    const toolbar = document.getElementById(TOOLBAR_ID);
+    collapsed = next;
+    if (!toolbar) return;
+
+    const body = toolbar.querySelector("#cbd-panel-body");
+    const btn  = toolbar.querySelector("#cbd-collapse-btn");
+
+    toolbar.classList.toggle("cbd-collapsed", collapsed);
+    if (body) body.style.display = collapsed ? "none" : "";
+
+    if (btn) {
+      btn.textContent = collapsed ? "+" : "−";
+      btn.title       = collapsed ? "Expand" : "Collapse";
+      btn.setAttribute("aria-label", collapsed ? "Expand" : "Collapse");
+    }
+  }
+
+  function closePanel() {
+    panelClosed = true;
+    const toolbar = document.getElementById(TOOLBAR_ID);
+    if (toolbar) toolbar.style.display = "none";
+    showRestoreButton();
+  }
+
+  function openPanel() {
+    panelClosed = false;
+    // Re-sync in case the page changed while the panel was closed.
+    runInjection();
+    hideRestoreButton();
+    const toolbar = document.getElementById(TOOLBAR_ID);
+    if (toolbar) toolbar.style.display = "";
+  }
+
+  // Small floating pill so the panel can be reopened after closing it.
+  // Previously the status told users to "click Refresh", but Refresh lives
+  // inside the panel they had just hidden, so there was no way back.
+  function ensureRestoreButton() {
+    let btn = document.getElementById("cbd-restore-btn");
+    if (btn) return btn;
+
+    btn = document.createElement("button");
+    btn.id = "cbd-restore-btn";
+    btn.type = "button";
+    btn.title = "Open Bulk Download panel";
+    btn.innerHTML = '<span aria-hidden="true">⬇</span><span>Bulk Download</span>';
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPanel();
+    });
+    document.body.appendChild(btn);
+    return btn;
+  }
+
+  function showRestoreButton() {
+    ensureRestoreButton().style.display = "inline-flex";
+  }
+
+  function hideRestoreButton() {
+    const btn = document.getElementById("cbd-restore-btn");
+    if (btn) btn.style.display = "none";
+  }
+
   // ── Drag ──────────────────────────────────────────────────────
 
   function attachDragHandlers(toolbar) {
@@ -719,9 +790,13 @@
       }
       if (resizeActive) {
         const t = document.getElementById(TOOLBAR_ID);
-        if (!t) return;
-        const nw = Math.max(210, Math.min(resizeStartWidth + (e.clientX - resizeStartX), 640));
-        const nh = Math.max(260, Math.min(resizeStartHeight + (e.clientY - resizeStartY), 720));
+        if (!t || collapsed) return;
+        // Never let the panel grow past the viewport, otherwise the resize
+        // handle and buttons end up off-screen and the drag feels stuck.
+        const maxW = Math.max(210, Math.min(640, window.innerWidth  - 24));
+        const maxH = Math.max(260, Math.min(720, window.innerHeight - 24));
+        const nw = Math.max(210, Math.min(resizeStartWidth  + (e.clientX - resizeStartX), maxW));
+        const nh = Math.max(260, Math.min(resizeStartHeight + (e.clientY - resizeStartY), maxH));
         t.style.width  = `${nw}px`;
         t.style.height = `${nh}px`;
         panelWidth  = nw;
@@ -996,10 +1071,13 @@
     if (_onMouseUp)   { document.removeEventListener("mouseup",   _onMouseUp);   _onMouseUp   = null; }
 
     document.getElementById(TOOLBAR_ID)?.remove();
+    document.getElementById("cbd-restore-btn")?.remove();
     restoreInjectedCards();
     document.querySelectorAll(".cbd-checkbox-label").forEach((el) => el.remove());
     isDownloading = false;
     resizeActive = false;
+    panelClosed = false;
+    collapsed = false;
   }
 
   function restoreInjectedCards() {

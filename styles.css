@@ -93,8 +93,10 @@ html[data-cbd-theme="dark"] {
   z-index: 2147483647 !important;
 
   width: var(--cbd-panel-width);
+  box-sizing:    border-box;
 
-  display:       block;
+  display:        flex;
+  flex-direction: column;
   font-family:   var(--cbd-font);
   font-size:     13px;
   color:         var(--cbd-text);
@@ -136,6 +138,7 @@ html[data-cbd-theme="dark"] {
   border-radius:   var(--cbd-radius) var(--cbd-radius) 0 0;
   box-sizing:      border-box;
   width:           100%;
+  flex:            0 0 auto;
 }
 
 .cbd-drag-handle:active { cursor: grabbing; }
@@ -166,6 +169,7 @@ html[data-cbd-theme="dark"] {
 #cbd-toolbar::before {
   content:  '';
   display:  block;
+  flex:     0 0 3px;
   height:   3px;
   background: linear-gradient(90deg, var(--cbd-primary) 0%, #34a853 100%);
 }
@@ -253,18 +257,18 @@ html[data-cbd-theme="dark"] {
   max-height: 720px;
 }
 
-/* ── Panel Body ─────────────────────────────────────────────────── */
-.cbd-panel-body {
-  all: initial;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  box-sizing: border-box;
-  overflow: auto;
-  flex: 1;
-  min-height: 0;
+/* Collapsed: shrink to just the header regardless of min-height or an
+   explicit resize height, and hide the resize handle. */
+#cbd-toolbar.cbd-collapsed {
+  min-height: 0 !important;
+  max-height: none !important;
+  height: auto !important;
 }
+#cbd-toolbar.cbd-collapsed .cbd-resize-handle { display: none !important; }
+
+/* ── Panel Body ─────────────────────────────────────────────────── */
+/* NOTE: keep this as a single rule. A duplicate later in the file used to
+   reset `flex`/`overflow` via `all: initial`, which broke panel resizing. */
 .cbd-panel-body {
   all: initial;
   display:        flex;
@@ -272,6 +276,9 @@ html[data-cbd-theme="dark"] {
   gap:            10px;
   padding:        12px;
   box-sizing:     border-box;
+  overflow:       auto;
+  flex:           1 1 auto;
+  min-height:     0;
 }
 
 /* ── Select All Row ─────────────────────────────────────────────── */
@@ -586,6 +593,33 @@ input.cbd-checkbox:focus-visible + .cbd-checkmark {
   box-shadow:   0 0 0 3px rgba(19,115,51,.32);
   border-color: var(--cbd-primary);
 }
+
+/* ── Restore pill (shown after the panel is closed) ─────────────── */
+#cbd-restore-btn {
+  all: initial;
+  position:       fixed;
+  right:          20px;
+  bottom:         20px;
+  z-index:        2147483647 !important;
+  display:        none;
+  align-items:    center;
+  justify-content: center;
+  gap:            6px;
+  padding:        9px 15px;
+  border-radius:  100px;
+  background:     var(--cbd-primary);
+  color:          var(--cbd-primary-text);
+  font-family:    var(--cbd-font);
+  font-size:      12px;
+  font-weight:    700;
+  line-height:    1;
+  cursor:         pointer;
+  box-shadow:     var(--cbd-shadow-md);
+  box-sizing:     border-box;
+  transition:     background var(--cbd-transition), transform var(--cbd-transition);
+}
+#cbd-restore-btn:hover  { background: var(--cbd-primary-hover); }
+#cbd-restore-btn:active { transform: scale(0.96); }
 
 /* ══════════════════════════════════════════════════════════════════
    Reduced motion — respect prefers-reduced-motion
