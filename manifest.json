@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Classroom Bulk Downloader",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Bulk download Google Classroom file attachments with ease.",
   "permissions": [
     "downloads",

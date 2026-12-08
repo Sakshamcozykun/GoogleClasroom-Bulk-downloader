@@ -93,6 +93,10 @@
   let selectedFormat   = "original";
   let dragActive       = false;
   let dragOffsetX      = 0, dragOffsetY = 0;
+  let dragStartClientX = 0, dragStartClientY = 0;
+  let dragMoved        = false;  // moved far enough to count as a drag
+  let dragFromMini     = false;  // drag started on the collapsed icon
+  let suppressMiniClick = false; // don't expand after dragging the icon
   let panelLeft        = null, panelTop = null;
   let panelWidth       = null, panelHeight = null;
   let currentTheme     = null; // "light" | "dark" (resolved at init)
@@ -792,9 +796,16 @@
 
     toolbar.querySelector("#cbd-mini-btn").addEventListener("click", (e) => {
       e.stopPropagation();
+      // The icon also acts as a drag handle while collapsed: if the pointer
+      // moved, this click ends a drag and must not expand the panel.
+      if (suppressMiniClick) {
+        suppressMiniClick = false;
+        return;
+      }
       setCollapsed(false);
     });
-    toolbar.querySelector("#cbd-mini-btn").addEventListener("mousedown", (e) => e.stopPropagation());
+    // No mousedown stopPropagation here — the drag handler needs the event so
+    // the minimized icon can be repositioned.
 
     toolbar.querySelector("#cbd-close-btn").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -950,12 +961,21 @@
 
     handle.addEventListener("mousedown", (e) => {
       if (e.button !== 0) return;
-      // Don't start a drag when clicking on the header buttons
-      if (e.target.closest(".cbd-icon-btn")) return;
+
+      const onMini = !!e.target.closest("#cbd-mini-btn");
+      // Don't start a drag when clicking on the regular header buttons. The
+      // mini (collapsed) icon is the exception: it doubles as a drag handle.
+      if (e.target.closest(".cbd-icon-btn") && !onMini) return;
+
       e.preventDefault();
       const rect  = toolbar.getBoundingClientRect();
       dragOffsetX = e.clientX - rect.left;
       dragOffsetY = e.clientY - rect.top;
+      dragStartClientX = e.clientX;
+      dragStartClientY = e.clientY;
+      dragMoved = false;
+      dragFromMini = onMini;
+      suppressMiniClick = false;
       toolbar.style.right  = "auto";
       toolbar.style.bottom = "auto";
       toolbar.style.left   = `${rect.left}px`;
@@ -968,6 +988,10 @@
       if (dragActive) {
         const t = document.getElementById(TOOLBAR_ID);
         if (!t) return;
+        if (!dragMoved &&
+            Math.abs(e.clientX - dragStartClientX) + Math.abs(e.clientY - dragStartClientY) > 3) {
+          dragMoved = true;
+        }
         const l  = Math.max(0, Math.min(e.clientX - dragOffsetX, window.innerWidth  - t.offsetWidth));
         const tp = Math.max(0, Math.min(e.clientY - dragOffsetY, window.innerHeight - t.offsetHeight));
         t.style.left = `${l}px`;
@@ -1021,6 +1045,9 @@
     _onMouseUp = () => {
       if (dragActive) {
         dragActive = false;
+        if (dragFromMini && dragMoved) suppressMiniClick = true;
+        dragFromMini = false;
+        dragMoved = false;
         const t = document.getElementById(TOOLBAR_ID);
         if (t) t.classList.remove("cbd-dragging");
         return;

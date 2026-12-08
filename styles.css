@@ -282,7 +282,7 @@ html[data-cbd-theme="dark"] {
   border-bottom: none;
   border-radius: 50%;
   background: var(--cbd-primary);
-  cursor: pointer;
+  cursor: grab;
 }
 
 /* Hide every header control and the body while collapsed. */
@@ -306,7 +306,9 @@ html[data-cbd-theme="dark"] {
   color:           #ffffff;
   background:      transparent;
   border-radius:   50%;
+  cursor:          grab;
 }
+#cbd-toolbar.cbd-collapsed.cbd-dragging .cbd-mini-btn { cursor: grabbing; }
 #cbd-toolbar.cbd-collapsed .cbd-mini-btn:hover {
   background: rgba(255,255,255,.18);
   color:      #ffffff;
