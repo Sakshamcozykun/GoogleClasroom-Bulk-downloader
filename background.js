@@ -2,7 +2,10 @@
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "BULK_DOWNLOAD") {
-    handleBulkDownload(message.files, sender, sendResponse);
+    handleBulkDownload(message.files, sender, sendResponse, {
+      saveFolder:  message.saveFolder,
+      askEachTime: message.askEachTime,
+    });
     return true;
   }
 
@@ -11,11 +14,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-function handleBulkDownload(files, sender, sendResponse) {
+function handleBulkDownload(files, sender, sendResponse, options = {}) {
   if (!Array.isArray(files)) {
     sendResponse({ results: [], error: "Invalid download list." });
     return;
   }
+
+  const saveFolder  = sanitizeFolderPath(options.saveFolder);
+  const askEachTime = options.askEachTime === true;
 
   const results = new Array(files.length);
   let completed = 0;
@@ -35,7 +41,7 @@ function handleBulkDownload(files, sender, sendResponse) {
       return;
     }
 
-    triggerDownload(file.url, file.filename)
+    triggerDownload(file.url, file.filename, saveFolder, askEachTime)
       .then((downloadId) => {
         results[index] = { success: true, filename: file.filename || "", downloadId };
       })
@@ -58,19 +64,42 @@ function handleBulkDownload(files, sender, sendResponse) {
   }
 }
 
-function triggerDownload(url, filename) {
+function triggerDownload(url, filename, saveFolder, askEachTime) {
   return new Promise((resolve, reject) => {
     const options = { url, conflictAction: "uniquify" };
     const safeFilename = sanitizeFilename(filename);
     // With no trustworthy name/extension, let Chrome use the server's
     // Content-Disposition or MIME type (important for extensionless PDFs).
-    if (safeFilename) options.filename = safeFilename;
+    if (safeFilename) {
+      // A subfolder is only meaningful together with a known filename.
+      const folder = saveFolder ? `${saveFolder}/` : "";
+      options.filename = folder + safeFilename;
+    }
+    // "Save As" lets the user pick any absolute location for each file.
+    if (askEachTime) options.saveAs = true;
 
     chrome.downloads.download(options, (downloadId) => {
       if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
       else resolve(downloadId);
     });
   });
+}
+
+function sanitizeFolderPath(path) {
+  if (!path || typeof path !== "string") return "";
+  return path
+    .replace(/\\/g, "/")
+    .replace(/^\/+|\/+$/g, "")
+    .split("/")
+    .map((segment) =>
+      segment
+        .replace(/[?%*:|"<>\u0000-\u001f]/g, "-")
+        .replace(/^\.+$/, "")
+        .trim()
+    )
+    .filter((segment) => segment.length > 0)
+    .join("/")
+    .substring(0, 180);
 }
 
 function sanitizeFilename(name) {

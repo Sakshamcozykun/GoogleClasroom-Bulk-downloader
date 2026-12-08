@@ -10,7 +10,8 @@ A Chrome Manifest V3 extension that adds a bulk-download panel to Google Classro
 - Export Google Docs as DOCX or PDF, Sheets as XLSX or PDF, Slides as PPTX or PDF, and Forms as PDF.
 - Download standard Drive attachments in their original format. If the extension cannot determine a filename extension, Chrome can use the filename suggested by the server.
 - Track download requests with a progress indicator and per-file result reporting.
-- Drag, collapse, refresh, and theme the panel. The theme preference is stored locally.
+- Choose a subfolder inside Downloads (for example `Classroom/CSE`) or enable **Ask where to save each file** to pick any location through the browser's Save As dialog. Preferences are stored locally.
+- Drag, minimize to an icon, refresh, and theme the panel. The theme preference is stored locally.
 - Follow Google Classroom single-page navigation and dynamically rendered attachment cards.
 - Use the Classroom account index from the page URL when building download links.
 
@@ -19,6 +20,14 @@ A Chrome Manifest V3 extension that adds a bulk-download panel to Google Classro
 The format selector is shared by all selected files. Google Workspace files export in the selected format when that format is supported for their type. Unsupported combinations fall back to PDF. The `Original` option uses the native downloadable format for each Google Workspace type.
 
 Regular uploaded files are treated as binary Drive attachments. They are downloaded as-is regardless of the selected format; changing a PDF attachment to DOCX or a PPTX attachment to PDF does not convert it in this build.
+
+### Why there is no `.ppt` option
+
+Google Docs, Sheets and Slides only export Office Open XML formats (`.docx`, `.xlsx`, `.pptx`). Google offers no legacy binary `.ppt` export, and an uploaded `.pptx` is already an editable PowerPoint file. Converting to the old `.ppt` format must be done locally (PowerPoint **Save As**, or LibreOffice `--convert-to ppt`). Renaming a `.pptx` to `.ppt` does not produce a valid legacy file.
+
+### Save location
+
+Chrome extensions may only write inside the user's Downloads folder without prompting, optionally into subfolders. The **Save location** field sets that subfolder relative to Downloads. Enable **Ask where to save each file** to get the browser's Save As dialog for every file, which allows choosing any absolute folder. Settings are stored in `chrome.storage.local`.
 
 | Classroom attachment | Original | PDF | DOCX | PPTX |
 | --- | --- | --- | --- | --- |
@@ -56,7 +65,8 @@ The manifest targets Chrome and uses the `chrome.*` extension APIs. The Firefox 
 1. Open a Classroom assignment or page containing Drive attachments.
 2. Select attachment checkboxes, or use **Select All**.
 3. Choose an output format for Google Workspace files. Leave **Original** selected to export Workspace files in their normal downloadable format and download Drive uploads unchanged.
-4. Choose **Download** and review the status and progress in the panel.
+4. Optionally set a **Save location** subfolder under Downloads, or tick **Ask where to save each file**.
+5. Choose **Download** and review the status and progress in the panel.
 
 ### Keyboard shortcuts
 

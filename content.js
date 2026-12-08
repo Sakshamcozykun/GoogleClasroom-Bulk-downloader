@@ -19,6 +19,8 @@
   const CHECKBOX_CLASS       = "cbd-checkbox";
   const OBSERVER_DEBOUNCE_MS = 700;
   const THEME_KEY            = "cbd-theme"; // "light" | "dark"
+  const SAVE_FOLDER_KEY      = "cbd-save-folder"; // subfolder inside Downloads
+  const SAVE_AS_KEY          = "cbd-save-as";     // boolean, prompt each file
 
   // ── Drive / Docs URL regexes ───────────────────────────────────
   const DRIVE_FILE_VIEW_RE = /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/;
@@ -102,6 +104,9 @@
   let panelClosed      = false;
   // True when the body is collapsed to just the header.
   let collapsed        = false;
+  // Save-location preferences.
+  let saveFolder       = "";    // relative to the Downloads folder
+  let askEachTime      = false; // show the browser's Save As dialog per file
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === "BULK_DOWNLOAD_PROGRESS" && isDownloading) {
@@ -159,6 +164,73 @@
     const next = currentTheme === "dark" ? "light" : "dark";
     applyTheme(next);
     saveThemePref(next);
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  //  SAVE LOCATION PREFERENCES
+  // ══════════════════════════════════════════════════════════════
+
+  // Chrome only lets an extension place files inside the Downloads folder
+  // (plus subfolders) without asking. Absolute paths are not allowed for
+  // security reasons; "Ask where to save" hands full control to the user.
+  function sanitizeFolderPref(value) {
+    if (!value || typeof value !== "string") return "";
+    return value
+      .replace(/\\/g, "/")
+      .replace(/^\/+|\/+$/g, "")
+      .split("/")
+      .map((segment) =>
+        segment
+          .replace(/[?%*:|"<>\u0000-\u001f]/g, "-")
+          .replace(/^\.+$/, "")
+          .trim()
+      )
+      .filter((segment) => segment.length > 0)
+      .join("/")
+      .substring(0, 180);
+  }
+
+  function loadSavePrefs(cb) {
+    try {
+      chrome.storage.local.get([SAVE_FOLDER_KEY, SAVE_AS_KEY], (res) => {
+        saveFolder  = sanitizeFolderPref(res && res[SAVE_FOLDER_KEY]);
+        askEachTime = !!(res && res[SAVE_AS_KEY]);
+        if (typeof cb === "function") cb();
+      });
+    } catch (_) {
+      if (typeof cb === "function") cb();
+    }
+  }
+
+  function saveSavePrefs() {
+    try {
+      chrome.storage.local.set({
+        [SAVE_FOLDER_KEY]: saveFolder,
+        [SAVE_AS_KEY]:     askEachTime,
+      });
+    } catch (_) {}
+  }
+
+  function updateSavePreview() {
+    const el = document.getElementById("cbd-save-preview");
+    if (!el) return;
+    if (askEachTime) {
+      el.textContent = "Ask each file";
+      el.title = "A Save As dialog opens for every download.";
+    } else {
+      const folder = sanitizeFolderPref(saveFolder);
+      el.textContent = folder ? `Downloads/${folder}` : "Downloads";
+      el.title = "Files are saved inside this folder under your Downloads.";
+    }
+  }
+
+  // Apply loaded preferences to the controls if the toolbar already exists.
+  function syncSaveControls() {
+    const folderInput = document.getElementById("cbd-save-folder");
+    const askInput    = document.getElementById("cbd-save-as");
+    if (folderInput) folderInput.value = saveFolder;
+    if (askInput)    askInput.checked  = askEachTime;
+    updateSavePreview();
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -260,6 +332,7 @@
   }
 
   loadThemePref((t) => applyTheme(t));
+  loadSavePrefs(() => syncSaveControls());
 
   // Follow system theme changes unless the user has made a manual choice.
   if (window.matchMedia) {
@@ -583,6 +656,7 @@
       if (currentTheme) applyTheme(currentTheme);
     }
     updateToolbarState();
+    syncSaveControls();
   }
 
   function buildToolbar() {
@@ -615,8 +689,20 @@
           <select class="cbd-format-select" id="cbd-format-select">${fmtOptions}</select>
         </div>
         <p class="cbd-format-hint">
-          Native Google Docs, Sheets &amp; Slides convert perfectly. Files the teacher uploaded (PDF, PPTX, etc.) keep their original format.
+          Native Google Docs, Sheets &amp; Slides convert perfectly. Files the teacher uploaded (PDF, PPTX, etc.) keep their original format. Uploaded .pptx files are already editable in PowerPoint; Google has no legacy .ppt export.
         </p>
+        <div class="cbd-save-block">
+          <div class="cbd-save-head">
+            <label class="cbd-format-label" for="cbd-save-folder">Save location</label>
+            <span class="cbd-save-preview" id="cbd-save-preview">Downloads</span>
+          </div>
+          <input class="cbd-save-folder" id="cbd-save-folder" type="text"
+                 placeholder="e.g. Classroom/CSE (inside Downloads)" spellcheck="false" autocomplete="off" />
+          <label class="cbd-ask-row" title="Show the browser's Save As dialog for every file">
+            <input type="checkbox" id="cbd-save-as" />
+            <span>Ask where to save each file</span>
+          </label>
+        </div>
         <div class="cbd-btn-row">
           <button class="cbd-btn cbd-btn-secondary" id="cbd-clear-btn">Clear</button>
           <button class="cbd-btn cbd-btn-primary" id="cbd-download-btn" disabled>⬇ Download</button>
@@ -675,6 +761,30 @@
     toolbar.querySelector("#cbd-format-select").addEventListener("change", (e) => {
       selectedFormat = e.target.value;
     });
+
+    const folderInput = toolbar.querySelector("#cbd-save-folder");
+    folderInput.value = saveFolder;
+    folderInput.addEventListener("input", (e) => {
+      saveFolder = e.target.value;
+      saveSavePrefs();
+      updateSavePreview();
+    });
+    folderInput.addEventListener("blur", () => {
+      saveFolder = sanitizeFolderPref(folderInput.value);
+      folderInput.value = saveFolder;
+      saveSavePrefs();
+      updateSavePreview();
+    });
+
+    const askInput = toolbar.querySelector("#cbd-save-as");
+    askInput.checked = askEachTime;
+    askInput.addEventListener("change", (e) => {
+      askEachTime = e.target.checked;
+      saveSavePrefs();
+      updateSavePreview();
+    });
+
+    updateSavePreview();
 
     attachDragHandlers(toolbar);
     attachResizeHandlers(toolbar);
@@ -917,6 +1027,8 @@
     try {
       const response = await chrome.runtime.sendMessage({
         type: "BULK_DOWNLOAD", files, format: selectedFormat,
+        saveFolder: sanitizeFolderPref(saveFolder),
+        askEachTime,
       });
 
       if (response?.results) {

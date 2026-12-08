@@ -425,6 +425,85 @@ html[data-cbd-theme="dark"] {
   word-break:    normal;
 }
 
+/* ── Save location ──────────────────────────────────────────────── */
+.cbd-save-block {
+  all: initial;
+  display:        flex;
+  flex-direction: column;
+  gap:            6px;
+  width:          100%;
+  box-sizing:     border-box;
+}
+
+.cbd-save-head {
+  all: initial;
+  display:         flex;
+  align-items:     baseline;
+  justify-content: space-between;
+  gap:             8px;
+  width:           100%;
+  box-sizing:      border-box;
+}
+
+.cbd-save-preview {
+  all: initial;
+  font-family:   var(--cbd-font);
+  font-size:     10px;
+  color:         var(--cbd-text-secondary);
+  text-align:    right;
+  overflow:      hidden;
+  text-overflow: ellipsis;
+  white-space:   nowrap;
+  max-width:     58%;
+}
+
+.cbd-save-folder {
+  all: initial;
+  width:         100%;
+  box-sizing:    border-box;
+  font-family:   var(--cbd-font);
+  font-size:     12px;
+  font-weight:   500;
+  color:         var(--cbd-text);
+  background:    var(--cbd-surface);
+  border:        1px solid var(--cbd-border);
+  border-radius: var(--cbd-radius-sm);
+  padding:       6px 8px;
+  outline:       none;
+  transition:    border-color var(--cbd-transition), box-shadow var(--cbd-transition);
+}
+.cbd-save-folder::placeholder {
+  color:      var(--cbd-text-disabled);
+  font-weight: 400;
+}
+.cbd-save-folder:hover { border-color: var(--cbd-primary); }
+.cbd-save-folder:focus {
+  border-color: var(--cbd-primary);
+  box-shadow:   0 0 0 2px rgba(19,115,51,.18);
+}
+
+.cbd-ask-row {
+  all: initial;
+  display:     flex;
+  align-items: center;
+  gap:         7px;
+  cursor:      pointer;
+  font-family: var(--cbd-font);
+  font-size:   11px;
+  color:       var(--cbd-text-secondary);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cbd-ask-row input[type="checkbox"] {
+  all:          initial;
+  width:        13px;
+  height:       13px;
+  margin:       0;
+  flex-shrink:  0;
+  accent-color: var(--cbd-primary);
+  cursor:       pointer;
+}
+
 /* ── Button Row ─────────────────────────────────────────────────── */
 .cbd-btn-row {
   all: initial;
